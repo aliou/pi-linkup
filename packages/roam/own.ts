@@ -23,7 +23,6 @@ export const AnswerAnswer = obj({ query: str(), answer: str(), sources: arr(Sour
 
 export const FetchAnswer = obj({
 	url: str(),
-	title: opt(str()),
 	markdown: str(),
 	truncated: bool(),
 });

@@ -3,7 +3,14 @@ import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { BACKGROUND_CONTEXT as context, isChordError, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { agentTool } from "@earendil-works/pi-roam/v1";
-import { ids, type KindServer, kindServer, toolNames } from "@earendil-works/pi-roam/v1/testing";
+import {
+	builtInPlugin,
+	ids,
+	type KindServer,
+	kindServer,
+	pluginFacet,
+	toolNames,
+} from "@earendil-works/pi-roam/v1/testing";
 import { LinkupWebToolsKind } from "../contract.ts";
 import { Linkup } from "../own.ts";
 import server from "../server.ts";
@@ -17,7 +24,15 @@ let t: KindServer<typeof LinkupWebToolsKind>;
 const worker = (): PiRoamPrincipal => ({ kind: "worker", session: SESSION_ID });
 
 before(async () => {
-	t = await kindServer({ name: "aliou.linkup", root: ROOT, server }, LinkupWebToolsKind, context);
+	t = await kindServer(
+		{ name: "aliou.linkup", root: ROOT, server },
+		LinkupWebToolsKind,
+		context,
+		await Promise.all([
+			pluginFacet(builtInPlugin("secrets"), "server", context),
+			pluginFacet(builtInPlugin("auth"), "server", context),
+		]),
+	);
 });
 
 after(() => t.close());

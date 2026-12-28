@@ -112,6 +112,9 @@ importers:
       '@earendil-works/pi-roam':
         specifier: 1.11.0
         version: 1.11.0
+      '@earendil-works/pi-schema':
+        specifier: 1.12.0
+        version: 1.12.0
       '@types/node':
         specifier: ^25.0.10
         version: 25.0.10

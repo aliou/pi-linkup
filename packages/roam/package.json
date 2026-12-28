@@ -46,6 +46,7 @@
     "@aliou/pi-linkup-core": "workspace:^",
     "@earendil-works/elanor-react": "0.3.0",
     "@earendil-works/pi-roam": "1.11.0",
+    "@earendil-works/pi-schema": "1.12.0",
     "@types/node": "^25.0.10",
     "@types/react": "19.2.14",
     "react": "19.3.0",
