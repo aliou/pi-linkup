@@ -3,7 +3,25 @@
   "extends": ["@aliou/biome-plugins/configs/pi-coding-agent-extension"],
   "root": true,
   "files": {
-    "includes": ["**/*.ts", "**/*.json"],
+    "includes": ["**/*.ts", "**/*.tsx", "**/*.json", "!**/schema.json"],
     "ignoreUnknown": true
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/roam/**/*.ts", "packages/roam/**/*.tsx"],
+      "linter": { "enabled": false },
+      "assist": { "enabled": false },
+      "formatter": {
+        "indentStyle": "tab",
+        "indentWidth": 3,
+        "lineWidth": 120
+      }
+    },
+    {
+      "includes": ["packages/*/package.json"],
+      "linter": {
+        "enabled": false
+      }
+    }
+  ]
 }

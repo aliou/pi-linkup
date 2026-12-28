@@ -1,0 +1,7 @@
+{
+  "$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+  "name": "aliou.linkup",
+  "version": "0.14.0",
+  "title": "Linkup Web",
+  "description": "Linkup web search, cited answers and page fetch, with transcript cards and a reader pane."
+}

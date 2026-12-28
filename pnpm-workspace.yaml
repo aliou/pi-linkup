@@ -15,5 +15,6 @@ overrides:
 
 allowBuilds:
   "@google/genai": false
+  esbuild: true
   lefthook: true
   protobufjs: false

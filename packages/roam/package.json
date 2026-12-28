@@ -1,0 +1,56 @@
+{
+  "name": "@aliou/pi-roam-linkup",
+  "version": "0.14.0",
+  "description": "Linkup web search, answers and page fetch for Pi Roam",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aliou/pi-linkup",
+    "directory": "packages/roam"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "chord": {
+    "plugins": [
+      "."
+    ]
+  },
+  "exports": {
+    "./linkup/contract": "./contract.ts"
+  },
+  "files": [
+    "plugin.json",
+    "*.ts",
+    "*.tsx",
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!*.config.ts"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "pnpm build",
+    "typecheck": "tsc -p .",
+    "check": "pi-roam plugin check .",
+    "test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=300000 \"test/*.test.ts\""
+  },
+  "peerDependencies": {
+    "@earendil-works/elanor-react": ">=0.3.0",
+    "@earendil-works/pi-roam": "^1.11.0",
+    "react": ">=19.0.0"
+  },
+  "devDependencies": {
+    "@aliou/linkup-client": "workspace:^",
+    "@aliou/pi-linkup-core": "workspace:^",
+    "@earendil-works/elanor-react": "0.3.0",
+    "@earendil-works/pi-roam": "1.11.0",
+    "@types/node": "^25.0.10",
+    "@types/react": "19.2.14",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tsdown": "^0.23.4",
+    "typescript": "^5.9.3"
+  }
+}

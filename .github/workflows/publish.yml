@@ -110,7 +110,11 @@ jobs:
 
       - name: Build packages
         if: steps.check-publish.outputs.needs_staging == 'true'
-        run: pnpm build
+        run: |
+          node scripts/sync-roam-version.mjs --check
+          pnpm build
+          pnpm --filter @aliou/pi-roam-linkup check
+          pnpm --filter @aliou/pi-roam-linkup test
 
       - name: Stage packages
         if: steps.check-publish.outputs.needs_staging == 'true'

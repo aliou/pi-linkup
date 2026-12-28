@@ -32,9 +32,10 @@
     "format": "biome check --write",
     "check:lockfile": "pnpm install --frozen-lockfile --ignore-scripts",
     "changeset": "changeset",
-    "version": "changeset version && pnpm install --lockfile-only",
+    "version": "changeset version && pnpm install --lockfile-only && node scripts/sync-roam-version.mjs",
     "release": "pnpm changeset publish",
     "test": "vitest run",
+    "test:roam": "pnpm --filter \"@aliou/pi-roam-linkup...\" build && pnpm --filter @aliou/pi-roam-linkup test",
     "prepare": "[ -d .git ] && lefthook install || true"
   },
   "devDependencies": {
