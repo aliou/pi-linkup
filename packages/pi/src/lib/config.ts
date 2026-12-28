@@ -1,27 +1,34 @@
 import { validateProxyUrl } from "@aliou/linkup-client";
 import { ConfigLoader } from "@aliou/pi-utils-settings";
 import type { ToolExposure } from "@earendil-works/pi-coding-agent";
-import { type Static, Type } from "typebox";
-import { Value } from "typebox/value";
+import {
+  compile,
+  map,
+  obj,
+  oneOf,
+  opt,
+  type Static,
+  str,
+} from "@earendil-works/pi-schema";
 
-const exposureSchema = Type.Union([
-  Type.Literal("direct"),
-  Type.Literal("model-only"),
-  Type.Literal("codemode"),
-  Type.Literal("deferred"),
-  Type.Literal("hidden"),
-]);
+export const TOOL_EXPOSURES = [
+  "direct",
+  "model-only",
+  "codemode",
+  "deferred",
+  "hidden",
+] as const satisfies ToolExposure[];
 
-export const TOOL_EXPOSURES = exposureSchema.anyOf.map(
-  (schema) => schema.const,
-) satisfies ToolExposure[];
+export const exposureSchema = oneOf(TOOL_EXPOSURES);
 
-export const linkupConfigSchema = Type.Object({
-  toolExposure: Type.Optional(Type.Record(Type.String(), exposureSchema)),
-  proxyUrl: Type.Optional(Type.String()),
+export const linkupConfigSchema = obj({
+  toolExposure: opt(map(exposureSchema)),
+  proxyUrl: opt(str()),
 });
 
 export type LinkupConfig = Required<Static<typeof linkupConfigSchema>>;
+
+export const linkupConfigCheck = compile(linkupConfigSchema);
 
 export async function loadLinkupConfig() {
   const defaults: LinkupConfig = { toolExposure: {}, proxyUrl: "" };
@@ -31,12 +38,12 @@ export async function loadLinkupConfig() {
     {
       scopes: ["global"],
       afterMerge: (config) => {
-        if (!Value.Check(Type.String(), config.proxyUrl))
+        if (typeof config.proxyUrl !== "string")
           throw new Error("proxyUrl must be a string.");
         const error = validateProxyUrl(config.proxyUrl);
         if (error !== null) throw new Error(error);
         return {
-          ...(Value.Check(linkupConfigSchema, config) ? config : defaults),
+          ...(linkupConfigCheck.check(config) ? config : defaults),
           proxyUrl: config.proxyUrl.trim().replace(/\/+$/, ""),
         };
       },

@@ -17,8 +17,27 @@ import {
   ModelRuntime,
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
-import { Type } from "typebox";
-import { Value } from "typebox/value";
+import {
+  compile,
+  map,
+  obj,
+  type Schema,
+  unknown,
+} from "@earendil-works/pi-schema";
+
+function compiled<T>(schema: Schema<T>, value: unknown): T {
+  const result = compile(schema).validate(value);
+  if (!result.ok)
+    throw new Error(
+      `Invalid structured output: ${JSON.stringify(result.errors)}`,
+    );
+  return result.value;
+}
+
+import {
+  STRUCTURED_MAX_BYTES,
+  structuredOutputSchema,
+} from "@aliou/pi-linkup-core";
 import {
   afterEach,
   beforeAll,
@@ -31,10 +50,6 @@ import {
 import { webAnswerTool } from "../src/extensions/web-answer/tool";
 import { webFetchTool } from "../src/extensions/web-fetch/tool";
 import { webSearchTool } from "../src/extensions/web-search/tool";
-import {
-  STRUCTURED_MAX_BYTES,
-  structuredOutputSchema,
-} from "../src/lib/output";
 
 let context: ExtensionToolContext;
 let agentDirectory: string;
@@ -266,7 +281,7 @@ describe("structured search and rich content", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
       if (!webSearchTool.outputSchema) throw new Error("Missing output schema");
       expect(
-        Value.Check(webSearchTool.outputSchema, result.structuredContent),
+        compile(webSearchTool.outputSchema).check(result.structuredContent),
       ).toBe(true);
     },
   );
@@ -382,10 +397,8 @@ describe("structured search and rich content", () => {
       expect(
         Buffer.byteLength(JSON.stringify(result.content)),
       ).toBeLessThanOrEqual(DEFAULT_MAX_BYTES);
-      const output = Value.Parse(
-        structuredOutputSchema(
-          Type.Object({ data: Type.Record(Type.String(), Type.Any()) }),
-        ),
+      const output = compiled(
+        structuredOutputSchema(obj({ data: map(unknown()) }, { open: true })),
         result.structuredContent,
       );
       if (output.truncated) {
@@ -476,7 +489,7 @@ describe("structured search and rich content", () => {
       expect(result.usage?.cost.total).toBe(0.005);
       if (!webFetchTool.outputSchema) throw new Error("Missing output schema");
       expect(
-        Value.Check(webFetchTool.outputSchema, result.structuredContent),
+        compile(webFetchTool.outputSchema).check(result.structuredContent),
       ).toBe(true);
     },
   );
@@ -528,14 +541,18 @@ describe("structured search and rich content", () => {
     expect(
       Buffer.byteLength(JSON.stringify(result.content)),
     ).toBeLessThanOrEqual(DEFAULT_MAX_BYTES);
-    const output = Value.Parse(
-      Type.Object({
-        truncated: Type.Literal(true),
-        fullOutputPath: Type.String(),
-      }),
+    const { fullOutputPath } = compiled(
+      {
+        type: "object",
+        properties: {
+          truncated: { const: true },
+          fullOutputPath: { type: "string" },
+        },
+        required: ["truncated", "fullOutputPath"],
+      } as Schema<{ truncated: true; fullOutputPath: string }>,
       result.structuredContent,
     );
-    const raw = await readFile(output.fullOutputPath, "utf8");
+    const raw = await readFile(fullOutputPath, "utf8");
     expect(JSON.parse(raw)).toEqual({
       url: "https://example.com",
       ...response,
@@ -847,7 +864,7 @@ describe("tool results", () => {
         truncated: false,
       });
       if (!tool.outputSchema) throw new Error("Missing output schema");
-      expect(Value.Check(tool.outputSchema, result.structuredContent)).toBe(
+      expect(compile(tool.outputSchema).check(result.structuredContent)).toBe(
         true,
       );
       expect(tool.annotations).toEqual({
@@ -880,18 +897,22 @@ describe("tool results", () => {
       );
       trackFiles(result);
       if (!tool.outputSchema) throw new Error("Missing output schema");
-      expect(Value.Check(tool.outputSchema, result.structuredContent)).toBe(
+      expect(compile(tool.outputSchema).check(result.structuredContent)).toBe(
         true,
       );
       expect(result.structuredContent).toMatchObject({
         truncated: true,
         fullOutputPath: expect.any(String),
       });
-      const output = Value.Parse(
-        Type.Object({
-          truncated: Type.Literal(true),
-          fullOutputPath: Type.String(),
-        }),
+      const output = compiled(
+        {
+          type: "object",
+          properties: {
+            truncated: { const: true },
+            fullOutputPath: { type: "string" },
+          },
+          required: ["truncated", "fullOutputPath"],
+        } as Schema<{ truncated: true; fullOutputPath: string }>,
         result.structuredContent,
       );
       if (!output.truncated) throw new Error("Expected a spill file");

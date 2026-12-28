@@ -2,7 +2,10 @@ import { linkupSearchResultSchema } from "@aliou/linkup-client";
 import type { WebSearchParams } from "@aliou/pi-linkup-core";
 import {
   linkupCostUsage,
+  previewContent,
   searchCost,
+  structuredContent,
+  structuredOutputSchema,
   webSearchInputSchema,
 } from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
@@ -19,15 +22,11 @@ import {
   keyHint as defaultKeyHint,
   defineTool,
   getMarkdownTheme,
+  truncateHead,
 } from "@earendil-works/pi-coding-agent";
+import { arr, map, obj, opt, str, unknown } from "@earendil-works/pi-schema";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
 import { getClient } from "../../lib/client";
-import {
-  previewContent,
-  structuredContent,
-  structuredOutputSchema,
-} from "../../lib/output";
 
 interface WebSearchResultDetails {
   name: string;
@@ -61,11 +60,14 @@ export const webSearchTool = defineTool({
   parameters: webSearchInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
   outputSchema: structuredOutputSchema(
-    Type.Object({
-      query: Type.String(),
-      results: Type.Array(linkupSearchResultSchema),
-      data: Type.Optional(Type.Record(Type.String(), Type.Any())),
-    }),
+    obj(
+      {
+        query: str(),
+        results: arr(linkupSearchResultSchema),
+        data: opt(map(unknown())),
+      },
+      { open: true },
+    ),
   ),
 
   async execute(
@@ -112,6 +114,11 @@ export const webSearchTool = defineTool({
       "data" in response
         ? await previewContent(
             `## Structured Data\n\n\`\`\`json\n${JSON.stringify(response.data, null, 2)}\n\`\`\``,
+            {
+              maxLines: DEFAULT_MAX_LINES,
+              maxBytes: DEFAULT_MAX_BYTES,
+              truncate: truncateHead,
+            },
           )
         : undefined;
 
@@ -124,14 +131,17 @@ export const webSearchTool = defineTool({
       content += `URL: ${result.url}\n`;
 
       if (result.content) {
-        const preview = await previewContent(
-          result.content,
-          Math.max(4, Math.floor(DEFAULT_MAX_LINES / response.results.length)),
-          Math.max(
+        const preview = await previewContent(result.content, {
+          maxLines: Math.max(
+            4,
+            Math.floor(DEFAULT_MAX_LINES / response.results.length),
+          ),
+          maxBytes: Math.max(
             256,
             Math.floor(DEFAULT_MAX_BYTES / response.results.length),
           ),
-        );
+          truncate: truncateHead,
+        });
         content += `\n${preview.preview}\n`;
         results.push({
           name: result.name,
@@ -155,7 +165,11 @@ export const webSearchTool = defineTool({
       content += "\n---\n\n";
     }
 
-    const preview = await previewContent(content);
+    const preview = await previewContent(content, {
+      maxLines: DEFAULT_MAX_LINES,
+      maxBytes: DEFAULT_MAX_BYTES,
+      truncate: truncateHead,
+    });
     return {
       content: [{ type: "text" as const, text: preview.preview }],
       details: {

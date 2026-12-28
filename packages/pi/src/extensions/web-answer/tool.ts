@@ -2,7 +2,10 @@ import { type LinkupSource, linkupSourceSchema } from "@aliou/linkup-client";
 import type { WebAnswerParams } from "@aliou/pi-linkup-core";
 import {
   linkupCostUsage,
+  previewContent,
   searchCost,
+  structuredContent,
+  structuredOutputSchema,
   webAnswerInputSchema,
 } from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
@@ -19,15 +22,11 @@ import {
   keyHint as defaultKeyHint,
   defineTool,
   getMarkdownTheme,
+  truncateHead,
 } from "@earendil-works/pi-coding-agent";
+import { arr, obj, str } from "@earendil-works/pi-schema";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
 import { getClient } from "../../lib/client";
-import {
-  previewContent,
-  structuredContent,
-  structuredOutputSchema,
-} from "../../lib/output";
 
 interface WebAnswerSourceDetails extends LinkupSource {
   snippetTruncated?: boolean;
@@ -67,11 +66,14 @@ export const webAnswerTool = defineTool({
   parameters: webAnswerInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
   outputSchema: structuredOutputSchema(
-    Type.Object({
-      query: Type.String(),
-      answer: Type.String(),
-      sources: Type.Array(linkupSourceSchema),
-    }),
+    obj(
+      {
+        query: str(),
+        answer: str(),
+        sources: arr(linkupSourceSchema),
+      },
+      { open: true },
+    ),
   ),
 
   async execute(
@@ -108,11 +110,11 @@ export const webAnswerTool = defineTool({
     const blockCount = response.sources.length + 1;
     const maxLines = Math.max(4, Math.floor(DEFAULT_MAX_LINES / blockCount));
     const maxBytes = Math.max(256, Math.floor(DEFAULT_MAX_BYTES / blockCount));
-    const answerPreview = await previewContent(
-      response.answer,
+    const answerPreview = await previewContent(response.answer, {
       maxLines,
       maxBytes,
-    );
+      truncate: truncateHead,
+    });
     const sources: WebAnswerSourceDetails[] = [];
 
     let content = `${answerPreview.preview}\n\n`;
@@ -121,11 +123,11 @@ export const webAnswerTool = defineTool({
       content += `- ${source.name}: ${source.url}\n`;
 
       if (source.snippet) {
-        const snippetPreview = await previewContent(
-          source.snippet,
+        const snippetPreview = await previewContent(source.snippet, {
           maxLines,
           maxBytes,
-        );
+          truncate: truncateHead,
+        });
         content += `${indentMultiline(snippetPreview.preview, "  ")}\n`;
         sources.push({
           name: source.name,
@@ -144,7 +146,11 @@ export const webAnswerTool = defineTool({
       }
     }
 
-    const preview = await previewContent(content);
+    const preview = await previewContent(content, {
+      maxLines: DEFAULT_MAX_LINES,
+      maxBytes: DEFAULT_MAX_BYTES,
+      truncate: truncateHead,
+    });
     return {
       content: [{ type: "text" as const, text: preview.preview }],
       details: {

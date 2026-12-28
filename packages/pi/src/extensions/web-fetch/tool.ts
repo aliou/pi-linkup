@@ -3,6 +3,9 @@ import type { WebFetchParams } from "@aliou/pi-linkup-core";
 import {
   fetchCost,
   linkupCostUsage,
+  previewContent,
+  structuredContent,
+  structuredOutputSchema,
   webFetchInputSchema,
 } from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
@@ -14,19 +17,17 @@ import type {
   ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
 import {
+  DEFAULT_MAX_BYTES,
+  DEFAULT_MAX_LINES,
   keyHint as defaultKeyHint,
   defineTool,
   formatSize,
   getMarkdownTheme,
+  truncateHead,
 } from "@earendil-works/pi-coding-agent";
+import { obj, str } from "@earendil-works/pi-schema";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { Type } from "typebox";
 import { getClient } from "../../lib/client";
-import {
-  previewContent,
-  structuredContent,
-  structuredOutputSchema,
-} from "../../lib/output";
 
 interface WebFetchDetails {
   url?: string;
@@ -58,12 +59,9 @@ export const webFetchTool = defineTool({
   ],
   parameters: webFetchInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
-  outputSchema: structuredOutputSchema(
-    Type.Intersect([
-      Type.Object({ url: Type.String() }),
-      linkupFetchResponseSchema,
-    ]),
-  ),
+  outputSchema: structuredOutputSchema({
+    allOf: [obj({ url: str() }, { open: true }), linkupFetchResponseSchema],
+  }),
 
   async execute(
     _toolCallId: string,
@@ -112,7 +110,11 @@ export const webFetchTool = defineTool({
     }
     const fullContent = sections.join("\n\n");
 
-    const result = await previewContent(fullContent);
+    const result = await previewContent(fullContent, {
+      maxLines: DEFAULT_MAX_LINES,
+      maxBytes: DEFAULT_MAX_BYTES,
+      truncate: truncateHead,
+    });
 
     return {
       content: [{ type: "text" as const, text: result.preview }],

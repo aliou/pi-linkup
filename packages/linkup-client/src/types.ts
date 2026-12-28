@@ -1,54 +1,86 @@
-import { type Static, Type } from "typebox";
+import {
+  arr,
+  map,
+  num,
+  obj,
+  oneOf,
+  opt,
+  type Static,
+  str,
+  unsafe,
+} from "@earendil-works/pi-schema";
 
-export const linkupSearchResultSchema = Type.Object({
-  name: Type.String(),
-  url: Type.String(),
-  content: Type.Optional(Type.String()),
-  type: Type.Optional(
-    Type.Union([Type.Literal("text"), Type.Literal("image")]),
-  ),
-  favicon: Type.Optional(Type.String()),
-});
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | Json[]
+  | { [key: string]: Json };
 
-export const linkupSearchResponseSchema = Type.Object({
-  results: Type.Array(linkupSearchResultSchema),
-});
+export const linkupSearchResultSchema = obj(
+  {
+    name: str(),
+    url: str(),
+    content: opt(str()),
+    type: opt(oneOf(["text", "image"])),
+    favicon: opt(str()),
+  },
+  { open: true },
+);
 
-export const linkupStructuredSearchResponseSchema = Type.Object({
-  data: Type.Record(Type.String(), Type.Any()),
-  sources: Type.Array(linkupSearchResultSchema),
-});
+export const linkupSearchResponseSchema = obj(
+  { results: arr(linkupSearchResultSchema) },
+  { open: true },
+);
 
-export const linkupSourceSchema = Type.Object({
-  name: Type.String(),
-  url: Type.String(),
-  snippet: Type.Optional(Type.String()),
-  favicon: Type.Optional(Type.String()),
-});
+export const linkupStructuredSearchResponseSchema = obj(
+  {
+    data: map(unsafe<Json>()),
+    sources: arr(linkupSearchResultSchema),
+  },
+  { open: true },
+);
 
-export const linkupAnswerResponseSchema = Type.Object({
-  answer: Type.String(),
-  sources: Type.Array(linkupSourceSchema),
-});
+export const linkupSourceSchema = obj(
+  {
+    name: str(),
+    url: str(),
+    snippet: opt(str()),
+    favicon: opt(str()),
+  },
+  { open: true },
+);
 
-export const linkupFetchResponseSchema = Type.Object({
-  markdown: Type.String(),
-  favicon: Type.Optional(Type.String()),
-  data: Type.Optional(Type.Record(Type.String(), Type.Any())),
-  rawContent: Type.Optional(Type.String()),
-  contentType: Type.Optional(Type.String()),
-  images: Type.Optional(
-    Type.Array(Type.Object({ alt: Type.String(), url: Type.String() })),
-  ),
-});
+export const linkupAnswerResponseSchema = obj(
+  {
+    answer: str(),
+    sources: arr(linkupSourceSchema),
+  },
+  { open: true },
+);
 
-export const linkupBalanceResponseSchema = Type.Object({
-  balance: Type.Number(),
-});
+export const linkupFetchResponseSchema = obj(
+  {
+    markdown: str(),
+    favicon: opt(str()),
+    data: opt(map(unsafe<Json>())),
+    rawContent: opt(str()),
+    contentType: opt(str()),
+    images: opt(arr(obj({ alt: str(), url: str() }, { open: true }))),
+  },
+  { open: true },
+);
 
-export const linkupErrorResponseSchema = Type.Object({
-  error: Type.Object({ message: Type.String() }),
-});
+export const linkupBalanceResponseSchema = obj(
+  { balance: num() },
+  { open: true },
+);
+
+export const linkupErrorResponseSchema = obj(
+  { error: obj({ message: str() }, { open: true }) },
+  { open: true },
+);
 
 export type LinkupSearchResult = Static<typeof linkupSearchResultSchema>;
 export type LinkupSearchResponse = Static<typeof linkupSearchResponseSchema>;
