@@ -36,6 +36,3 @@ result-*
 # Pi local state
 .pi/npm
 .pi/git
-
-# Husky
-.husky/_

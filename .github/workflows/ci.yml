@@ -40,7 +40,7 @@ jobs:
 
       - name: Verify published resources
         run: |
-          npm pack --json --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pi-linkup-pack.json"
+          npm pack --json --ignore-scripts --pack-destination "$RUNNER_TEMP" > "$RUNNER_TEMP/pi-linkup-pack.json"
           node --input-type=module <<'NODE'
           import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
           const [pack] = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/pi-linkup-pack.json`, "utf8"));
