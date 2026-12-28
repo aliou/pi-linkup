@@ -13,6 +13,13 @@ export const messages = linkupPlugin.messages({
 		cardRead: "Read",
 		cardSources: "Sources",
 		cardResultCount: (count: number) => `${count} result${count === 1 ? "" : "s"}`,
+		cardSearchedTimes: (count: number, place: "first" | "later") =>
+			`${place === "first" ? "Searched" : "searched"} the web ${count === 1 ? "once" : `${count} times`}`,
+		cardAnsweredTimes: (count: number, place: "first" | "later") =>
+			`${place === "first" ? "Answered" : "answered"} ${count === 1 ? "once" : `${count} times`} with sources`,
+		cardReadTimes: (count: number, place: "first" | "later") =>
+			`${place === "first" ? "Read" : "read"} ${count === 1 ? "one page" : `${count} pages`}`,
+		cardTruncated: "The page is longer than the tool answers with; the full content is in the tool's output.",
 		notConfigured:
 			"Linkup is not configured: sign in with an API key or set a proxy in the Linkup connection settings.",
 		connectionTitle: "Linkup connection",

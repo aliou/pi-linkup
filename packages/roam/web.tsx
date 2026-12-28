@@ -13,12 +13,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { SignInForm } from "@earendil-works/pi-roam/v1/web/auth";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
+import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
 import { API_KEY } from "./connection.ts";
+import { LINKUP_CARDS } from "./cards.tsx";
 import { LINKUP_FLOW, LINKUP_SWITCHES, LinkupConnectionKind, LinkupWebToolsKind, messages } from "./contract.ts";
 import { LinkupIcon } from "./icon.tsx";
 
-/** The state members the connection's Settings reads. */
 export const CONNECTION_READ = ["signedIn", "account", "proxy"] as const;
 
 export default defineFacet((_host, self) => {
@@ -41,10 +42,10 @@ export default defineFacet((_host, self) => {
 		configuration: true,
 		settings: { component: ConnectionSettings, read: CONNECTION_READ },
 	});
+	for (const { tool, card } of LINKUP_CARDS) toolCard(self, tool, card);
 	self.contribute(Translations, messages.translations);
 });
 
-/** The connection's Settings: the sign-in, the proxy, and the way out. */
 function ConnectionSettings({
 	held,
 	readOnly,
