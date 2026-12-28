@@ -60,7 +60,7 @@
   "devDependencies": {
     "@aliou/biome-plugins": "^0.18.1",
     "@biomejs/biome": "^2.6.6",
-    "@changesets/cli": "^2.27.11",
+    "@changesets/cli": "3.0.1",
     "@earendil-works/pi-ai": "1.5.0",
     "@earendil-works/pi-coding-agent": "1.5.0",
     "@earendil-works/pi-tui": "1.5.0",
