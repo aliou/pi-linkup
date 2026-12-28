@@ -1,8 +1,10 @@
+import { linkupSearchResultSchema } from "@aliou/linkup-client";
+import type { WebSearchParams } from "@aliou/pi-linkup-core";
 import {
-  linkupSearchResultSchema,
-  SearchDepth,
-  searchFilters,
-} from "@aliou/linkup-client";
+  linkupCostUsage,
+  searchCost,
+  webSearchInputSchema,
+} from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
 import type {
   AgentToolResult,
@@ -19,14 +21,13 @@ import {
   getMarkdownTheme,
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import { getClient } from "../../lib/client";
 import {
   previewContent,
   structuredContent,
   structuredOutputSchema,
 } from "../../lib/output";
-import { linkupCostUsage, searchCost } from "../../lib/usage";
 
 interface WebSearchResultDetails {
   name: string;
@@ -44,34 +45,6 @@ interface WebSearchDetails {
   dataPreview?: string;
 }
 
-const parameters = Type.Object({
-  query: Type.String({
-    description: "The search query. Be specific and detailed for best results.",
-  }),
-  depth: Type.Optional(SearchDepth),
-  ...searchFilters.properties,
-  includeImages: Type.Optional(
-    Type.Boolean({
-      description: "Include relevant image results. Default: false.",
-    }),
-  ),
-  schema: Type.Optional(
-    Type.Record(Type.String(), Type.Any(), {
-      description:
-        "Optional JSON Schema with root type object. Return typed data with sources instead of snippets alone. Adds the structured-search composition premium.",
-    }),
-  ),
-  limit: Type.Optional(
-    Type.Integer({
-      minimum: 1,
-      description:
-        "Maximum number of results to return. Defaults to 10. Use fewer (3-5) for focused lookups, more (10-15) for broad research.",
-    }),
-  ),
-});
-
-type WebSearchParams = Static<typeof parameters>;
-
 export const webSearchTool = defineTool({
   name: "linkup_web_search",
   label: "Linkup Web Search",
@@ -85,7 +58,7 @@ export const webSearchTool = defineTool({
     "Write specific queries with names, dates, versions, or locations for linkup_web_search.",
     "Prefer linkup_web_search when the user asks for research, source discovery, or finding relevant pages.",
   ],
-  parameters,
+  parameters: webSearchInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
   outputSchema: structuredOutputSchema(
     Type.Object({

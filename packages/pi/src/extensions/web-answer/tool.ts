@@ -1,9 +1,10 @@
+import { type LinkupSource, linkupSourceSchema } from "@aliou/linkup-client";
+import type { WebAnswerParams } from "@aliou/pi-linkup-core";
 import {
-  type LinkupSource,
-  linkupSourceSchema,
-  SearchDepth,
-  searchFilters,
-} from "@aliou/linkup-client";
+  linkupCostUsage,
+  searchCost,
+  webAnswerInputSchema,
+} from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
 import type {
   AgentToolResult,
@@ -20,14 +21,13 @@ import {
   getMarkdownTheme,
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import { getClient } from "../../lib/client";
 import {
   previewContent,
   structuredContent,
   structuredOutputSchema,
 } from "../../lib/output";
-import { linkupCostUsage, searchCost } from "../../lib/usage";
 
 interface WebAnswerSourceDetails extends LinkupSource {
   snippetTruncated?: boolean;
@@ -45,22 +45,6 @@ interface WebAnswerDetails {
   answerTotalLines?: number;
   answerTotalBytes?: number;
 }
-
-const parameters = Type.Object({
-  query: Type.String({
-    description:
-      "The question to answer. Be specific and detailed for best results.",
-  }),
-  depth: Type.Optional(SearchDepth),
-  ...searchFilters.properties,
-  includeInlineCitations: Type.Optional(
-    Type.Boolean({
-      description: "Include inline citations in the answer. Default: false.",
-    }),
-  ),
-});
-
-type WebAnswerParams = Static<typeof parameters>;
 
 function indentMultiline(text: string, prefix: string) {
   return text
@@ -80,7 +64,7 @@ export const webAnswerTool = defineTool({
     "Prefer linkup_web_answer over linkup_web_search when the goal is a concise answer, not source discovery.",
     "Use deeper search depth for linkup_web_answer for more complex or high-stakes questions.",
   ],
-  parameters,
+  parameters: webAnswerInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
   outputSchema: structuredOutputSchema(
     Type.Object({
