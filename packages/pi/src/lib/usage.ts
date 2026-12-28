@@ -1,6 +1,6 @@
+import type { SearchDepthType } from "@aliou/linkup-client";
+import { LINKUP_PRICING } from "@aliou/linkup-client";
 import type { Usage } from "@earendil-works/pi-ai";
-import type { SearchDepthType } from "../client";
-import { LINKUP_PRICING } from "../types";
 
 export function searchCost(
   depth: SearchDepthType,

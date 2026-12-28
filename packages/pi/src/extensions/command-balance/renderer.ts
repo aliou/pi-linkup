@@ -1,6 +1,6 @@
+import { LINKUP_PRICING } from "@aliou/linkup-client";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Box, Text } from "@earendil-works/pi-tui";
-import { LINKUP_PRICING } from "../../types";
 
 export function registerBalanceRenderer(pi: ExtensionAPI) {
   pi.registerMessageRenderer("linkup-balance", (message, _options, theme) => {

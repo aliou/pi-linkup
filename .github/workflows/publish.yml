@@ -14,9 +14,146 @@ concurrency:
 jobs:
   publish:
     name: Publish
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
       pull-requests: write
       id-token: write
-    uses: aliou/actions/.github/workflows/publish.yml@main
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26.15.1"
+          registry-url: "https://registry.npmjs.org"
+          scope: "@aliou"
+          cache: "pnpm"
+
+      - name: Upgrade npm for stage publish support
+        run: npm install -g npm@latest
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Get release info
+        id: release-info
+        run: |
+          pnpm changeset status --output=release.json 2>/dev/null || echo '{"releases":[]}' > release.json
+          node <<NODE
+          const fs = require('fs');
+          const release = JSON.parse(fs.readFileSync('release.json', 'utf8'));
+          const releases = release.releases?.filter(r => r.type !== 'none') || [];
+
+          const pkg = JSON.parse(fs.readFileSync('packages/pi/package.json', 'utf8'));
+          const packageName = pkg.name || 'unknown-package';
+          const fallbackVersion = pkg.version || '0.0.0';
+
+          let title = 'Updating ' + packageName + ' to version ' + fallbackVersion;
+          let commit = packageName + '@' + fallbackVersion;
+          if (releases.length === 1) {
+            const { name, newVersion } = releases[0];
+            title = 'Updating ' + name + ' to version ' + newVersion;
+            commit = name + '@' + newVersion;
+          } else if (releases.length > 1) {
+            const summary = releases.map(r => r.name + '@' + r.newVersion).join(', ');
+            title = 'Updating ' + summary;
+            commit = summary;
+          }
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'title=' + title + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'commit=' + commit + '\n');
+          NODE
+          rm -f release.json
+        continue-on-error: true
+
+      - name: Create Release PR or Stage
+        id: changesets
+        uses: changesets/action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          version-script: pnpm run version
+          pr-title: ${{ steps.release-info.outputs.title }}
+          commit-message: ${{ steps.release-info.outputs.commit }}
+
+      - name: Check for unpublished packages
+        id: check-publish
+        if: steps.changesets.outputs['has-changesets'] == 'false'
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require('node:child_process');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const unpublished = [];
+          for (const dir of fs.readdirSync('packages')) {
+            const manifest = path.join('packages', dir, 'package.json');
+            if (!fs.existsSync(manifest)) continue;
+            const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+            if (pkg.private) continue;
+            const result = spawnSync('npm', ['view', pkg.name + '@' + pkg.version, 'version'], { encoding: 'utf8' });
+            if (result.status !== 0) {
+              unpublished.push({ name: pkg.name, version: pkg.version, dir: path.join('packages', dir) });
+            }
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'packages=' + JSON.stringify(unpublished) + '\n');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'needs_staging=' + (unpublished.length > 0) + '\n');
+          NODE
+
+      - name: Build packages
+        if: steps.check-publish.outputs.needs_staging == 'true'
+        run: pnpm build
+
+      - name: Stage packages
+        if: steps.check-publish.outputs.needs_staging == 'true'
+        env:
+          PACKAGES_JSON: ${{ steps.check-publish.outputs.packages }}
+          NPM_CONFIG_PROVENANCE: true
+        run: |
+          node <<'NODE'
+          const { execFileSync, spawnSync } = require('node:child_process');
+          const path = require('node:path');
+          const packages = JSON.parse(process.env.PACKAGES_JSON);
+          for (const [index, pkg] of packages.entries()) {
+            const tarball = path.join(process.env.RUNNER_TEMP, 'package-' + index + '.tgz');
+            execFileSync('pnpm', ['pack', '--out', tarball], { cwd: pkg.dir, stdio: 'inherit' });
+            const result = spawnSync('npm', ['stage', 'publish', tarball], { encoding: 'utf8' });
+            process.stdout.write(result.stdout);
+            process.stderr.write(result.stderr);
+            if (result.status === 0) continue;
+            const alreadyStaged = result.stderr.includes('npm error code E409') && result.stderr.includes('Cannot stage previously published version');
+            if (!alreadyStaged) process.exit(result.status ?? 1);
+            console.log(pkg.name + '@' + pkg.version + ' is already staged');
+          }
+          NODE
+
+      - name: Create GitHub releases
+        if: steps.check-publish.outputs.needs_staging == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGES_JSON: ${{ steps.check-publish.outputs.packages }}
+        run: |
+          node -e "JSON.parse(process.env.PACKAGES_JSON).forEach(p => console.log([p.name, p.version, p.dir].join('\t')))" > "$RUNNER_TEMP/releases.tsv"
+          while IFS=$'\t' read -r NAME VERSION DIR; do
+            TAG="$NAME@$VERSION"
+            if ! git rev-parse "$TAG" >/dev/null 2>&1; then
+              git tag "$TAG"
+              git push origin "$TAG"
+            fi
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              awk -v v="$VERSION" '
+                $0 == "## " v { found=1; next }
+                found && /^## / { exit }
+                found { print }
+              ' "$DIR/CHANGELOG.md" > "$RUNNER_TEMP/release-notes.md"
+              gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+            fi
+          done < "$RUNNER_TEMP/releases.tsv"

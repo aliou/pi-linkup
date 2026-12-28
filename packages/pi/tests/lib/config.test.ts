@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getClient } from "../../src/client";
 import { loadSettingsStore } from "../../src/extensions/command-settings/store";
+import { getClient } from "../../src/lib/client";
 import { getToolExposure, loadLinkupConfig } from "../../src/lib/config";
 
 let directory: string;

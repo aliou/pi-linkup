@@ -1,7 +1,7 @@
 import { type Static, type TSchema, Type } from "typebox";
 import { Value } from "typebox/value";
 import packageJson from "../package.json" with { type: "json" };
-import { loadLinkupConfig, validateProxyUrl } from "./lib/config";
+import { validateProxyUrl } from "./config";
 
 import {
   type LinkupBalanceResponse,
@@ -254,12 +254,4 @@ export class LinkupClient {
       signal,
     );
   }
-}
-
-import { getLinkupApiKey } from "./lib/env";
-
-export async function getClient(): Promise<LinkupClient> {
-  const loader = await loadLinkupConfig();
-  const { proxyUrl } = loader.getConfig();
-  return new LinkupClient(proxyUrl ? "" : getLinkupApiKey(), proxyUrl);
 }

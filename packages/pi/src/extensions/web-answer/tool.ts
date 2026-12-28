@@ -1,3 +1,9 @@
+import {
+  type LinkupSource,
+  linkupSourceSchema,
+  SearchDepth,
+  searchFilters,
+} from "@aliou/linkup-client";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
 import type {
   AgentToolResult,
@@ -15,14 +21,13 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
-import { getClient, SearchDepth, searchFilters } from "../../client";
+import { getClient } from "../../lib/client";
 import {
   previewContent,
   structuredContent,
   structuredOutputSchema,
 } from "../../lib/output";
 import { linkupCostUsage, searchCost } from "../../lib/usage";
-import { type LinkupSource, linkupSourceSchema } from "../../types";
 
 interface WebAnswerSourceDetails extends LinkupSource {
   snippetTruncated?: boolean;

@@ -1,5 +1,5 @@
+import { LinkupClient } from "@aliou/linkup-client";
 import { createConfigStore, type Scope } from "@aliou/pi-utils-settings";
-import { LinkupClient } from "../../client";
 import { type LinkupConfig, loadLinkupConfig } from "../../lib/config";
 
 export async function loadSettingsStore() {

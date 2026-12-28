@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   InMemoryCredentialStore,
   InMemoryModelsStore,
@@ -25,6 +25,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { KeybindingsManager as HostKeybindingsManager } from "../node_modules/@earendil-works/pi-coding-agent/dist/core/keybindings";
 import packageJson from "../package.json";
 
+const packageRoot = join(dirname(import.meta.filename), "..");
+
 let directory: string;
 
 beforeEach(async () => {
@@ -41,7 +43,9 @@ afterEach(async () => {
 
 describe("extension loading", () => {
   it("loads the package entries with the host SDK and registers the balance command once", async () => {
-    const paths = packageJson.pi.extensions.map((path) => resolve(path));
+    const paths = packageJson.pi.extensions.map((path) =>
+      resolve(packageRoot, path),
+    );
     const loaded = await discoverAndLoadExtensions(paths, directory, directory);
 
     expect(loaded.errors).toEqual([]);
@@ -62,7 +66,7 @@ describe("extension loading", () => {
         JSON.stringify({ toolExposure: { linkup_web_search: exposure } }),
       );
       const loaded = await discoverAndLoadExtensions(
-        packageJson.pi.extensions.map((path) => resolve(path)),
+        packageJson.pi.extensions.map((path) => resolve(packageRoot, path)),
         directory,
         directory,
       );
@@ -83,7 +87,7 @@ describe("extension loading", () => {
   it("keeps settings available without an API key", async () => {
     vi.stubEnv("LINKUP_API_KEY", "");
     const loaded = await discoverAndLoadExtensions(
-      packageJson.pi.extensions.map((path) => resolve(path)),
+      packageJson.pi.extensions.map((path) => resolve(packageRoot, path)),
       directory,
       directory,
     );
@@ -104,7 +108,7 @@ describe("extension loading", () => {
       JSON.stringify({ proxyUrl: "https://proxy.example.com/api" }),
     );
     const loaded = await discoverAndLoadExtensions(
-      packageJson.pi.extensions.map((path) => resolve(path)),
+      packageJson.pi.extensions.map((path) => resolve(packageRoot, path)),
       directory,
       directory,
     );
@@ -138,7 +142,7 @@ describe("extension loading", () => {
       });
       vi.stubGlobal("fetch", fetch);
       const loaded = await discoverAndLoadExtensions(
-        packageJson.pi.extensions.map((path) => resolve(path)),
+        packageJson.pi.extensions.map((path) => resolve(packageRoot, path)),
         directory,
         directory,
       );
@@ -239,7 +243,7 @@ describe("extension loading", () => {
       );
       await command.handler("global", ctx);
       const reloaded = await discoverAndLoadExtensions(
-        [resolve(packageJson.pi.extensions[0])],
+        [resolve(packageRoot, packageJson.pi.extensions[0])],
         directory,
         directory,
       );
@@ -252,7 +256,7 @@ describe("extension loading", () => {
 
   it.each(packageJson.pi.extensions)("loads %s independently", async (path) => {
     const loaded = await discoverAndLoadExtensions(
-      [resolve(path)],
+      [resolve(packageRoot, path)],
       directory,
       directory,
     );

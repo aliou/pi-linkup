@@ -1,14 +1,11 @@
+import { validateProxyUrl } from "@aliou/linkup-client";
 import {
   registerSettingsCommand,
   SettingsDetailEditor,
 } from "@aliou/pi-utils-settings";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Value } from "typebox/value";
-import {
-  linkupConfigSchema,
-  TOOL_EXPOSURES,
-  validateProxyUrl,
-} from "../../lib/config";
+import { linkupConfigSchema, TOOL_EXPOSURES } from "../../lib/config";
 import { loadSettingsStore } from "./store";
 
 export async function registerLinkupSettings(pi: ExtensionAPI) {
