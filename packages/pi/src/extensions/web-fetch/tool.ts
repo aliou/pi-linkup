@@ -1,3 +1,4 @@
+import { linkupFetchResponseSchema } from "@aliou/linkup-client";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
 import type {
   AgentToolResult,
@@ -14,14 +15,13 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
 import { type Static, Type } from "typebox";
-import { getClient } from "../../client";
+import { getClient } from "../../lib/client";
 import {
   previewContent,
   structuredContent,
   structuredOutputSchema,
 } from "../../lib/output";
 import { fetchCost, linkupCostUsage } from "../../lib/usage";
-import { linkupFetchResponseSchema } from "../../types";
 
 interface WebFetchDetails {
   url?: string;

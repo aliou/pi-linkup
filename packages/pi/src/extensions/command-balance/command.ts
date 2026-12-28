@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { getClient } from "../../client";
+import { getClient } from "../../lib/client";
 
 export function registerBalanceCommand(pi: ExtensionAPI) {
   pi.registerCommand("linkup:balance", {
