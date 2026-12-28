@@ -1,4 +1,10 @@
 import { linkupFetchResponseSchema } from "@aliou/linkup-client";
+import type { WebFetchParams } from "@aliou/pi-linkup-core";
+import {
+  fetchCost,
+  linkupCostUsage,
+  webFetchInputSchema,
+} from "@aliou/pi-linkup-core";
 import { ToolCallHeader, ToolFooter } from "@aliou/pi-utils-ui";
 import type {
   AgentToolResult,
@@ -14,14 +20,13 @@ import {
   getMarkdownTheme,
 } from "@earendil-works/pi-coding-agent";
 import { Container, Markdown, Text } from "@earendil-works/pi-tui";
-import { type Static, Type } from "typebox";
+import { Type } from "typebox";
 import { getClient } from "../../lib/client";
 import {
   previewContent,
   structuredContent,
   structuredOutputSchema,
 } from "../../lib/output";
-import { fetchCost, linkupCostUsage } from "../../lib/usage";
 
 interface WebFetchDetails {
   url?: string;
@@ -34,51 +39,6 @@ interface WebFetchDetails {
   outputBytes?: number;
   totalBytes?: number;
 }
-
-const parameters = Type.Object({
-  url: Type.String({
-    description:
-      "The URL to fetch. Must point to an HTML page or PDF (PDFs up to 100 MB).",
-  }),
-  renderJs: Type.Optional(
-    Type.Boolean({
-      description:
-        "Whether to render JavaScript on the page. Default: true (recommended unless the site is known to render server-side). Set to false for faster, cheaper fetching of static pages.",
-    }),
-  ),
-  mode: Type.Optional(
-    Type.Union([Type.Literal("standard"), Type.Literal("pro")], {
-      description:
-        "Retrieval mode. standard (default) for regular pages; pro delivers significantly higher success rates on hard-to-retrieve pages at higher cost (~5-10x).",
-    }),
-  ),
-  includeRawContent: Type.Optional(
-    Type.Boolean({
-      description:
-        "Include raw page content and its contentType. Default: false.",
-    }),
-  ),
-  extractImages: Type.Optional(
-    Type.Boolean({
-      description: "Include extracted image URLs and alt text. Default: false.",
-    }),
-  ),
-  schema: Type.Optional(
-    Type.Record(Type.String(), Type.Any(), {
-      description:
-        "Optional JSON Schema of type object describing typed data to extract from this page. When set, the result includes a data object alongside the markdown. Keep it shallow; field descriptions tell the model what to look for. Fields with no grounded value are omitted. Adds a flat $0.001 per call.",
-    }),
-  ),
-  instructions: Type.Optional(
-    Type.String({
-      maxLength: 4000,
-      description:
-        "Optional extraction rules the schema cannot express (e.g. currency, which prices to keep, how to split rows). Requires schema. Maximum 4000 characters.",
-    }),
-  ),
-});
-
-type WebFetchParams = Static<typeof parameters>;
 
 const COLLAPSED_PREVIEW_LINES = 8;
 
@@ -96,7 +56,7 @@ export const webFetchTool = defineTool({
     "Pass a schema to linkup_web_fetch when you need typed fields (name, price, dates, ...) from a known URL instead of parsing the markdown yourself.",
     "When linkup_web_fetch fails or returns suspiciously little content on a hard-to-retrieve page, retry with mode set to pro.",
   ],
-  parameters,
+  parameters: webFetchInputSchema,
   annotations: { readOnlyHint: true, openWorldHint: true },
   outputSchema: structuredOutputSchema(
     Type.Intersect([
