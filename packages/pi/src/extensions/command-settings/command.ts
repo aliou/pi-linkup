@@ -4,8 +4,7 @@ import {
   SettingsDetailEditor,
 } from "@aliou/pi-utils-settings";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Value } from "typebox/value";
-import { linkupConfigSchema, TOOL_EXPOSURES } from "../../lib/config";
+import { linkupConfigCheck, TOOL_EXPOSURES } from "../../lib/config";
 import { loadSettingsStore } from "./store";
 
 export async function registerLinkupSettings(pi: ExtensionAPI) {
@@ -17,7 +16,7 @@ export async function registerLinkupSettings(pi: ExtensionAPI) {
     buildSections: (config, resolved, ctx) => {
       const current = {
         ...resolved,
-        ...(Value.Check(linkupConfigSchema, config) ? config : {}),
+        ...(linkupConfigCheck.check(config) ? config : {}),
       };
       return [
         {

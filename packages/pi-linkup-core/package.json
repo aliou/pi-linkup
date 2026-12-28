@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@aliou/linkup-client": "^0.13.0",
-    "typebox": "^1.3.27"
+    "@earendil-works/pi-schema": "1.12.0"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.12.0",

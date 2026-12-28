@@ -1,5 +1,12 @@
-import { type Static, type TSchema, Type } from "typebox";
-import { Value } from "typebox/value";
+import {
+  arr,
+  compile,
+  obj,
+  oneOf,
+  opt,
+  type Static,
+  str,
+} from "@earendil-works/pi-schema";
 import packageJson from "../package.json" with { type: "json" };
 import { validateProxyUrl } from "./config";
 
@@ -19,49 +26,45 @@ import {
 
 const BASE_URL = "https://api.linkup.so/v1";
 
-export const SearchDepth = Type.Union(
-  [
-    Type.Literal("flash"),
-    Type.Literal("fast"),
-    Type.Literal("standard"),
-    Type.Literal("deep"),
-  ],
-  {
-    description:
-      "Search depth: 'flash' for lowest-latency indexed snippets (alpha), 'fast' for one-shot indexed retrieval, 'standard' (default) for single-pass agentic search, 'deep' for multi-step research. flash and fast do not interpret retrieval instructions.",
-  },
-);
+const errorResponse = compile(linkupErrorResponseSchema);
+
+export const SearchDepth = oneOf(["flash", "fast", "standard", "deep"], {
+  description:
+    "Search depth: 'flash' for lowest-latency indexed snippets (alpha), 'fast' for one-shot indexed retrieval, 'standard' (default) for single-pass agentic search, 'deep' for multi-step research. flash and fast do not interpret retrieval instructions.",
+});
 
 export type SearchDepthType = Static<typeof SearchDepth>;
 
-export const searchFilters = Type.Object({
-  includeDomains: Type.Optional(
-    Type.Array(Type.String(), {
+export const searchFilterProperties = {
+  includeDomains: opt(
+    arr(str(), {
       maxItems: 100,
       description: "Restrict search to these domains (up to 100).",
     }),
   ),
-  excludeDomains: Type.Optional(
-    Type.Array(Type.String(), {
+  excludeDomains: opt(
+    arr(str(), {
       maxItems: 100,
       description: "Exclude these domains from search (up to 100).",
     }),
   ),
-  fromDate: Type.Optional(
-    Type.String({
+  fromDate: opt(
+    str({
       format: "date",
       description:
         "Earliest result date, YYYY-MM-DD; after 1970-01-01 and before toDate.",
     }),
   ),
-  toDate: Type.Optional(
-    Type.String({
+  toDate: opt(
+    str({
       format: "date",
       description:
         "Latest result date, YYYY-MM-DD; after fromDate or 1970-01-01.",
     }),
   ),
-});
+};
+
+export const searchFilters = obj(searchFilterProperties);
 
 type SearchParams = Static<typeof searchFilters> & {
   query: string;
@@ -88,12 +91,12 @@ export class LinkupClient {
     this.proxyUrl = proxyUrl.trim().replace(/\/+$/, "");
   }
 
-  private async request<T extends TSchema>(
+  private async request<T>(
     endpoint: string,
-    schema: T,
+    parse: (value: unknown) => T,
     options: RequestInit = {},
     signal?: AbortSignal,
-  ): Promise<Static<T>> {
+  ): Promise<T> {
     const response = await fetch(`${this.proxyUrl || BASE_URL}${endpoint}`, {
       ...options,
       signal,
@@ -108,14 +111,14 @@ export class LinkupClient {
     if (!response.ok) {
       const error: unknown = await response.json().catch(() => undefined);
       throw new Error(
-        Value.Check(linkupErrorResponseSchema, error)
-          ? error.error.message
+        errorResponse.check(error)
+          ? (error as { error: { message: string } }).error.message
           : `HTTP ${response.status}: ${response.statusText}`,
       );
     }
 
     const body = await response.json();
-    return Value.Parse(schema, body);
+    return parse(body);
   }
 
   async search(
@@ -163,7 +166,7 @@ export class LinkupClient {
       }
       return this.request(
         "/search",
-        linkupStructuredSearchResponseSchema,
+        parseWith(linkupStructuredSearchResponseSchema),
         {
           method: "POST",
           body: JSON.stringify({
@@ -181,9 +184,11 @@ export class LinkupClient {
     const body = { q: query, ...options };
     return this.request(
       "/search",
-      params.outputType === "searchResults"
-        ? linkupSearchResponseSchema
-        : linkupAnswerResponseSchema,
+      parseWith(
+        params.outputType === "searchResults"
+          ? linkupSearchResponseSchema
+          : linkupAnswerResponseSchema,
+      ),
       {
         method: "POST",
         body: JSON.stringify(body),
@@ -235,7 +240,7 @@ export class LinkupClient {
 
     return this.request(
       "/fetch",
-      linkupFetchResponseSchema,
+      parseWith(linkupFetchResponseSchema),
       {
         method: "POST",
         body: JSON.stringify(body),
@@ -247,11 +252,24 @@ export class LinkupClient {
   async getBalance(signal?: AbortSignal): Promise<LinkupBalanceResponse> {
     return this.request(
       "/credits/balance",
-      linkupBalanceResponseSchema,
+      parseWith(linkupBalanceResponseSchema),
       {
         method: "GET",
       },
       signal,
     );
   }
+}
+
+function parseWith<T>(schema: object): (value: unknown) => T {
+  const check = compile(schema);
+  return (value: unknown) => {
+    const result = check.validate(value);
+    if (!result.ok) {
+      throw new Error(
+        `Invalid API response: ${result.errors.map((e) => `${e.path}: ${e.message}`).join(", ")}`,
+      );
+    }
+    return result.value as T;
+  };
 }

@@ -10,6 +10,7 @@ catalog:
 
 overrides:
   "@earendil-works/pi-ai": "catalog:"
+  "@earendil-works/pi-schema": "1.12.0"
   "@earendil-works/pi-tui": "catalog:"
 
 allowBuilds:

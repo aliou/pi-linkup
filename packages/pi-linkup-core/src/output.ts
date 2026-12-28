@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { JsonValue } from "@earendil-works/pi-ai";
-import { type TSchema, Type } from "typebox";
+import { type Static, unsafe } from "@earendil-works/pi-schema";
 
 export const STRUCTURED_MAX_BYTES = 1024 * 1024;
 
@@ -46,23 +46,42 @@ export async function previewContent(
   return { ...result, preview: result.content + notice, tempFilePath };
 }
 
-export function structuredOutputSchema<T extends TSchema>(data: T) {
-  return Type.Union(
-    [
-      Type.Intersect([data, Type.Object({ truncated: Type.Literal(false) })]),
-      Type.Object({
-        truncated: Type.Literal(true),
-        fullOutputPath: Type.String({
-          description:
-            "Private JSON file containing the complete result when it exceeds 1 MiB. Read this file to recover the result.",
-        }),
-      }),
+export type StructuredOutput<T> =
+  | (T & { truncated: false })
+  | {
+      truncated: true;
+      fullOutputPath: string;
+    };
+
+export function structuredOutputSchema<S extends object>(data: S) {
+  return unsafe<StructuredOutput<Static<S>>>({
+    description:
+      "Complete API data up to 1 MiB, independent of the model-facing preview. Larger results return truncated: true and a private JSON file path instead of inline data.",
+    anyOf: [
+      {
+        allOf: [
+          data,
+          {
+            type: "object",
+            properties: { truncated: { const: false } },
+            required: ["truncated"],
+          },
+        ],
+      },
+      {
+        type: "object",
+        properties: {
+          truncated: { const: true },
+          fullOutputPath: {
+            type: "string",
+            description:
+              "Private JSON file containing the complete result when it exceeds 1 MiB. Read this file to recover the result.",
+          },
+        },
+        required: ["truncated", "fullOutputPath"],
+      },
     ],
-    {
-      description:
-        "Complete API data up to 1 MiB, independent of the model-facing preview. Larger results return truncated: true and a private JSON file path instead of inline data.",
-    },
-  );
+  });
 }
 
 export async function structuredContent<T extends Record<string, JsonValue>>(
