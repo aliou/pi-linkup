@@ -1,4 +1,4 @@
-import { arr, bool, method, obj, oneOf, opt, Server, SessionId, str } from "@earendil-works/pi-roam/v1";
+import { arr, bool, method, nul, obj, oneOf, opt, Server, SessionId, str, union } from "@earendil-works/pi-roam/v1";
 import { linkupPlugin } from "./plugin.ts";
 
 export const SEARCH_QUERY_MAX = 2000;
@@ -25,17 +25,21 @@ export const FetchAnswer = obj({
 	url: str(),
 	markdown: str(),
 	truncated: bool(),
+	token: opt(str()),
 });
+
+export const ReadAnswer = union([obj({ markdown: str() }), nul()]);
 
 export const Linkup = linkupPlugin.remote("linkup", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
-	admission: obj({ session: SessionId }),
+	admission: obj({ session: opt(SessionId) }),
 	state: {},
 	methods: {
 		search: method(SearchArgs, SearchAnswer),
 		answer: method(AnswerArgs, AnswerAnswer),
 		fetch: method(FetchArgs, FetchAnswer),
+		read: method(obj({ token: str({ min: 1 }) }), ReadAnswer),
 	},
 });

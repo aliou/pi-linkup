@@ -13,11 +13,18 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { SignInForm } from "@earendil-works/pi-roam/v1/web/auth";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
-import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { SessionParts, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState } from "react";
-import { API_KEY } from "./connection.ts";
 import { LINKUP_CARDS } from "./cards.tsx";
-import { LINKUP_FLOW, LINKUP_SWITCHES, LinkupConnectionKind, LinkupWebToolsKind, messages } from "./contract.ts";
+import { PaneEntry } from "./pane.tsx";
+import {
+	API_KEY,
+	LINKUP_FLOW,
+	LINKUP_SWITCHES,
+	LinkupConnectionKind,
+	LinkupWebToolsKind,
+	messages,
+} from "./contract.ts";
 import { LinkupIcon } from "./icon.tsx";
 
 export const CONNECTION_READ = ["signedIn", "account", "proxy"] as const;
@@ -43,6 +50,7 @@ export default defineFacet((_host, self) => {
 		settings: { component: ConnectionSettings, read: CONNECTION_READ },
 	});
 	for (const { tool, card } of LINKUP_CARDS) toolCard(self, tool, card);
+	self.contribute(SessionParts, [PaneEntry]);
 	self.contribute(Translations, messages.translations);
 });
 

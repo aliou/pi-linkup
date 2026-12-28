@@ -44,3 +44,6 @@ export const LinkupConnectionKind = linkupPlugin.thing("connection", {
 export type LinkupConnectionId = IdOf<typeof LinkupConnectionKind>;
 
 export const LINKUP_FLOW = flowOf(LinkupConnectionKind);
+
+/** The connection's one sign-in method: an API key. */
+export const API_KEY = "api_key";

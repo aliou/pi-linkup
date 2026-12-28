@@ -3,5 +3,5 @@
   "name": "aliou.linkup",
   "version": "0.14.0",
   "title": "Linkup Web",
-  "description": "Linkup web search, cited answers and page fetch, with transcript cards and a reader pane."
+  "description": "Linkup web search, cited answers and page fetch for Pi Roam, with transcript cards and a reader pane."
 }

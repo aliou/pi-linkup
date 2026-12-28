@@ -20,6 +20,12 @@ export const messages = linkupPlugin.messages({
 		cardReadTimes: (count: number, place: "first" | "later") =>
 			`${place === "first" ? "Read" : "read"} ${count === 1 ? "one page" : `${count} pages`}`,
 		cardTruncated: "The page is longer than the tool answers with; the full content is in the tool's output.",
+		paneTitle: "Linkup page",
+		paneOpen: "Open full page",
+		paneEmpty: "Open a fetched page to read it whole.",
+		paneLoading: "Reading the page…",
+		paneGone:
+			"The page's full content is gone (the Pi restarted since it was fetched). The card still shows what the tool answered.",
 		notConfigured:
 			"Linkup is not configured: sign in with an API key or set a proxy in the Linkup connection settings.",
 		connectionTitle: "Linkup connection",

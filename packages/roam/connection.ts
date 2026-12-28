@@ -2,9 +2,7 @@ import { flowOf } from "@earendil-works/pi-roam/v1/auth";
 import type { CredentialFlow } from "@earendil-works/pi-roam/v1/server/auth";
 import { nul, obj, str, union, type Static } from "@earendil-works/pi-roam/v1";
 import { LinkupClient } from "./dist/core.js";
-import { LINKUP_FLOW, messages } from "./contract.ts";
-
-export const API_KEY = "api_key";
+import { API_KEY, LINKUP_FLOW, messages } from "./contract.ts";
 
 export const KeptCredential = union([obj({ token: str() }), nul()]);
 

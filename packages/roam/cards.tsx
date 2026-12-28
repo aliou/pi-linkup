@@ -1,5 +1,7 @@
-import { useMessageText } from "@earendil-works/pi-roam/v1/web";
-import type { ToolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { Button } from "@earendil-works/elanor-react";
+import { useMessageText, useMessages } from "@earendil-works/pi-roam/v1/web";
+import { type ToolCard, useSessionSide } from "@earendil-works/pi-roam/v1/web/transcript";
+import { LinkupPane } from "./pane.tsx";
 import { messages } from "./messages.ts";
 
 type SearchDetails = {
@@ -12,7 +14,7 @@ type AnswerDetails = {
 	readonly sources: readonly { readonly name: string; readonly url: string }[];
 };
 
-type FetchDetails = { readonly url: string; readonly truncated: boolean };
+type FetchDetails = { readonly url: string; readonly truncated: boolean; readonly token?: string };
 
 function argsOf(call: { readonly args: { readonly kind: string; readonly value?: unknown } }): Record<string, unknown> {
 	return call.args.kind === "object" && typeof call.args.value === "object" && call.args.value !== null
@@ -29,6 +31,16 @@ function ResultRows({ rows }: { readonly rows: readonly { readonly name: string;
 				</li>
 			))}
 		</ul>
+	);
+}
+
+function OpenPage({ token }: { readonly token: string }) {
+	const { t } = useMessages(messages);
+	const side = useSessionSide();
+	return (
+		<Button hierarchy="tertiary" onClick={() => side?.open(LinkupPane, { token })}>
+			{t("paneOpen")}
+		</Button>
 	);
 }
 
@@ -91,7 +103,8 @@ export const LINKUP_CARDS: readonly { readonly tool: string; readonly card: Tool
 			hasResult: (call) => call.status === "done",
 			result: ({ call }) => {
 				const details = call.details as FetchDetails | undefined;
-				return details?.truncated === true ? <TruncatedNote /> : null;
+				if (details === undefined) return null;
+				return details.token === undefined ? <TruncatedNote /> : <OpenPage token={details.token} />;
 			},
 		},
 	},

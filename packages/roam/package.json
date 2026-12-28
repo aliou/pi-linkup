@@ -1,7 +1,7 @@
 {
   "name": "@aliou/pi-roam-linkup",
   "version": "0.14.0",
-  "description": "Linkup web search, answers and page fetch for Pi Roam",
+  "description": "Linkup web search, cited answers and page fetch for Pi Roam, with transcript cards and a reader pane.",
   "license": "MIT",
   "type": "module",
   "repository": {
@@ -53,5 +53,8 @@
     "react-dom": "19.3.0",
     "tsdown": "^0.23.4",
     "typescript": "^5.9.3"
-  }
+  },
+  "keywords": [
+    "pi-roam-plugin"
+  ]
 }
