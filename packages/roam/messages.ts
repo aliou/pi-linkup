@@ -2,17 +2,25 @@ import { linkupPlugin } from "./plugin.ts";
 
 export const messages = linkupPlugin.messages({
 	en: {
-		kindTitle: "Linkup Web",
+		kindTitle: "Linkup",
 		toolsNote: "Agents can search the web, answer questions with sources and read pages through Linkup.",
 		toolsHidden: "Disabled here: agents here and below get no Linkup tools.",
 		toolSearch: "Search the web",
 		toolAnswer: "Answer questions with sources",
 		toolFetch: "Read a web page",
+		outputLimits: "What the tools return",
+		maxLines: "Lines",
+		maxBytes: "Bytes",
+		lines: (lines: number) => `${new Intl.NumberFormat("en").format(lines)} lines`,
+		kilobytes: (kb: number) => `${kb} KB`,
+		limitsNote: "What one tool call may return to the agent; places below inherit the nearest setting.",
+		tickWebRead: "See the Linkup tools' switches and limits",
+		tickWebUse: "Give agents the Linkup tools switched on",
+		tickWebEdit: "Switch the Linkup tools and change their limits",
 		cardSearched: "Searched the web",
 		cardAnswered: "Answered with sources",
 		cardRead: "Read",
 		cardSources: "Sources",
-		cardResultCount: (count: number) => `${count} result${count === 1 ? "" : "s"}`,
 		cardSearchedTimes: (count: number, place: "first" | "later") =>
 			`${place === "first" ? "Searched" : "searched"} the web ${count === 1 ? "once" : `${count} times`}`,
 		cardAnsweredTimes: (count: number, place: "first" | "later") =>
@@ -26,9 +34,7 @@ export const messages = linkupPlugin.messages({
 		paneLoading: "Reading the page…",
 		paneGone:
 			"The page's full content is gone (the Pi restarted since it was fetched). The card still shows what the tool answered.",
-		notConfigured:
-			"Linkup is not configured: sign in with an API key or set a proxy in the Linkup connection settings.",
-		connectionTitle: "Linkup connection",
+		connectionTitle: "Linkup",
 		account: "Account",
 		signIn: "Sign in with an API key",
 		signInApiKey: "API key",
@@ -40,8 +46,9 @@ export const messages = linkupPlugin.messages({
 		proxyUrl: "Proxy URL",
 		proxyHint: "A proxy signs the requests itself: no key is sent anywhere. Leave empty to use the API key.",
 		saveProxy: "Save proxy",
+		advanced: "Advanced",
 		tickConnectionRead: "See the Linkup connection",
-		tickConnectionUse: "Let agents use the Linkup connection",
+		tickConnectionUse: "Give agents the Linkup connection",
 		tickConnectionManage: "Manage the Linkup connection",
 	},
 });

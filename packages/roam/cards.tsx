@@ -51,7 +51,7 @@ function TruncatedNote() {
 
 export const LINKUP_CARDS: readonly { readonly tool: string; readonly card: ToolCard }[] = [
 	{
-		tool: "pi__aliou_linkup__web__search",
+		tool: "linkup__web__search",
 		card: {
 			describe: (call) => {
 				const query = argsOf(call).query;
@@ -70,7 +70,7 @@ export const LINKUP_CARDS: readonly { readonly tool: string; readonly card: Tool
 		},
 	},
 	{
-		tool: "pi__aliou_linkup__web__answer",
+		tool: "linkup__web__answer",
 		card: {
 			describe: (call) => {
 				const query = argsOf(call).query;
@@ -89,7 +89,7 @@ export const LINKUP_CARDS: readonly { readonly tool: string; readonly card: Tool
 		},
 	},
 	{
-		tool: "pi__aliou_linkup__web__fetch",
+		tool: "linkup__web__fetch",
 		card: {
 			describe: (call) => {
 				const url = argsOf(call).url;

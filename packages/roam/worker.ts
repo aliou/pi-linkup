@@ -1,38 +1,45 @@
 import { type Context, defineFacet, forbidden, until, withTicks } from "@earendil-works/pi-roam/v1";
-import { againWhen, type HeldThing, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
-import { switchOf } from "@earendil-works/pi-roam/v1/harness";
+import { againAll, againWhen, type HeldThing, thingHarness } from "@earendil-works/pi-roam/v1/worker/harness";
 import { agentTool } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import { defineTool, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
-import { LINKUP_SWITCHES, LinkupWebToolsKind } from "./contract.ts";
-import { AnswerArgs, FetchArgs, Linkup, SearchArgs, SEARCH_QUERY_MAX, URL_MAX } from "./own.ts";
+import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, LINKUP_SWITCHES, LinkupWebKind, type LinkupSwitch } from "./contract.ts";
+import { AnswerArgs, FetchArgs, Linkup, SearchArgs } from "./own.ts";
 
-type Held = HeldThing<typeof LinkupWebToolsKind>;
+type Held = HeldThing<typeof LinkupWebKind>;
 
 export default defineFacet((_host, self) => {
 	let nearestNow: string | undefined;
 	const inEffect = (thing: string) => thing === nearestNow;
-	thingHarness(self, LinkupWebToolsKind, (things) => {
+	thingHarness(self, LinkupWebKind, (things) => {
 		const nearest = things.at(-1);
 		nearestNow = nearest?.thing;
 		const use = nearest === undefined ? undefined : withTicks(nearest.ref, "use");
 		if (nearest === undefined || use === undefined) return {};
 		const off = use.disabled.value;
+		const maxLines = use.maxLines.value;
+		const maxBytes = use.maxBytes.value;
 		return {
-			tools: [search(), answer(), fetch()]
-				.filter((tool) => !(off as readonly string[]).includes(switchOf(tool.name)))
+			tools: [search(maxLines, maxBytes), answer(), fetch(maxBytes)]
+				.filter((tool) => !(off as readonly string[]).includes(switchOfName(tool.name)))
 				.map((tool) => guarded(tool, nearest, inEffect)),
-			again: againWhen([use.disabled], (now) =>
-				[...LINKUP_SWITCHES, "manage"].filter((name) => (now as readonly string[]).includes(name)).join(","),
+			again: againAll(
+				againWhen([use.disabled], (off) => (off as readonly string[]).map((name) => name).join(",")),
+				againWhen([use.maxLines], (lines) => String(lines)),
+				againWhen([use.maxBytes], (bytes) => String(bytes)),
 			),
 		};
 	});
-	switchesTools(self, LinkupWebToolsKind, {
+	switchesTools(self, LinkupWebKind, {
 		description: "Web search, cited answers and page fetch through Linkup.",
 		names: LINKUP_SWITCHES,
-		seed: "Linkup Web",
+		seed: "Linkup",
 	});
 });
+
+function switchOfName(name: string): LinkupSwitch {
+	return name.split("__").at(-1) as LinkupSwitch;
+}
 
 async function settled(held: Held, context: Context): Promise<void> {
 	try {
@@ -42,12 +49,12 @@ async function settled(held: Held, context: Context): Promise<void> {
 	}
 }
 
-function guarded(
-	tool: ReturnType<typeof search | typeof answer | typeof fetch>,
+function guarded<T extends { readonly name: string; readonly execute: (...args: never[]) => unknown }>(
+	tool: T,
 	held: Held,
 	inEffect: (thing: string) => boolean,
 ) {
-	const name = switchOf(tool.name);
+	const name = switchOfName(tool.name);
 	return {
 		...tool,
 		execute: async (args: unknown, api: unknown, context: Context | undefined) => {
@@ -62,9 +69,21 @@ function guarded(
 	};
 }
 
-function search() {
+function cut(text: string, maxLines: number, maxBytes: number): { text: string; truncated: boolean } {
+	const lines = text.split("\n");
+	const byLines = lines.length > maxLines ? lines.slice(0, maxLines).join("\n") : text;
+	const bytes = new TextEncoder().encode(byLines);
+	if (bytes.length <= maxBytes) {
+		return { text: byLines, truncated: lines.length > maxLines };
+	}
+	let end = maxBytes;
+	while (end > 0 && (bytes[end] & 0xc0) === 0x80) end -= 1;
+	return { text: new TextDecoder().decode(bytes.slice(0, end)), truncated: true };
+}
+
+function search(maxLines: number, maxBytes: number) {
 	return defineTool({
-		name: agentTool(LinkupWebToolsKind.name, "search"),
+		name: agentTool(LinkupWebKind.name, "search"),
 		direct: true,
 		description:
 			"Searches the web and answers with a list of results. " +
@@ -74,16 +93,21 @@ function search() {
 		replay: "safe",
 		execute: async ({ query, depth }, _api, context) => {
 			const answer = await chord(async (ctx) => (await ctx.get(Linkup, {})).search({ query, depth }, ctx), context);
+			const results = answer.results.map((result) => {
+				if (result.content === undefined) return { ...result, truncated: false };
+				const content = cut(result.content, maxLines, maxBytes);
+				return { ...result, content: content.text, truncated: content.truncated };
+			});
 			return {
 				output: [
 					{
 						type: "text",
-						text: answer.results
+						text: results
 							.map((result) => `## ${result.name}\nURL: ${result.url}\n${result.content ?? ""}`)
 							.join("\n\n"),
 					},
 				],
-				details: answer,
+				details: { query, results },
 			};
 		},
 	});
@@ -91,7 +115,7 @@ function search() {
 
 function answer() {
 	return defineTool({
-		name: agentTool(LinkupWebToolsKind.name, "answer"),
+		name: agentTool(LinkupWebKind.name, "answer"),
 		direct: true,
 		description:
 			"Answers a question from the web with a synthesized answer and its sources. " +
@@ -116,16 +140,20 @@ function answer() {
 	});
 }
 
-function fetch() {
+function fetch(maxBytes: number) {
 	return defineTool({
-		name: agentTool(LinkupWebToolsKind.name, "fetch"),
+		name: agentTool(LinkupWebKind.name, "fetch"),
 		direct: true,
 		description: "Fetches a web page and answers with its content as Markdown.",
 		parameters: FetchArgs,
 		replay: "safe",
 		execute: async ({ url }, _api, context) => {
 			const page = await chord(async (ctx) => (await ctx.get(Linkup, {})).fetch({ url }, ctx), context);
-			return { output: [{ type: "text", text: page.markdown }], details: page };
+			const { text, truncated } = cut(page.markdown, DEFAULT_MAX_LINES, maxBytes);
+			return {
+				output: [{ type: "text", text }],
+				details: { ...page, markdown: text, truncated: page.truncated || truncated },
+			};
 		},
 	});
 }

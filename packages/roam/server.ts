@@ -22,15 +22,25 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-roam/v1";
 import { AttemptId } from "@earendil-works/pi-roam/v1/auth";
-import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
 import { CredentialFlows, CredentialSignIns } from "@earendil-works/pi-roam/v1/server/auth";
 import { OneThing, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Secrets } from "@earendil-works/pi-roam/v1/server/secrets";
-import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import type { LinkupSearchResponse, LinkupSourcedAnswerResponse } from "./dist/core.js";
 import { LinkupClient, validateProxyUrl } from "./dist/core.js";
 import { linkupFlow } from "./connection.ts";
-import { API_KEY, LINKUP_FLOW, LINKUP_SWITCHES, LinkupConnectionKind, LinkupWebToolsKind } from "./contract.ts";
+import {
+	API_KEY,
+	DEFAULT_MAX_BYTES,
+	DEFAULT_MAX_LINES,
+	Disabled,
+	MaxBytes,
+	MaxLines,
+	LINKUP_FLOW,
+	LINKUP_SWITCHES,
+	LinkupConnectionKind,
+	LinkupWebKind,
+	type LinkupSwitch,
+} from "./contract.ts";
 import {
 	AnswerArgs,
 	AnswerAnswer,
@@ -45,6 +55,18 @@ import { linkupPlugin } from "./plugin.ts";
 
 const NOT_CONFIGURED = "linkup: no connection is configured: sign in with an API key or set a proxy";
 const NOT_THE_AGENTS = "linkup: only a session's agents call Linkup";
+
+type WebValues = {
+	readonly disabled: LinkupSwitch[];
+	readonly maxLines: number;
+	readonly maxBytes: number;
+};
+
+const WebValue = linkupPlugin.thingValue(LinkupWebKind, "values", {
+	version: 1,
+	schema: obj({ disabled: Disabled, maxLines: MaxLines, maxBytes: MaxBytes }),
+	empty: { disabled: [], maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES },
+});
 
 const ConnectionStoreState = obj({
 	signedIn: bool(),
@@ -93,10 +115,8 @@ const Spills = linkupPlugin.document("page-spills", {
 	keyed: true,
 });
 
-const WebSwitches = linkupPlugin.thingValue(LinkupWebToolsKind, "switches", switchesValue(LINKUP_SWITCHES));
-
 export default defineFacet((host, self) => {
-	serveToolSwitches(host, LinkupWebToolsKind, LINKUP_SWITCHES, WebSwitches);
+	serveWeb(host);
 	self.contribute(CredentialFlows, [linkupFlow()]);
 	serveConnection(host);
 	host.serve(
@@ -171,7 +191,7 @@ export default defineFacet((host, self) => {
 			fetch: async (args, ctx) => {
 				const client = await connect(ctx);
 				const page = await client.fetch({ url: args.url });
-				const { markdown, truncated } = bound(page.markdown);
+				const { markdown, truncated } = bound(page.markdown, FETCH_MAX_BYTES);
 				if (!truncated) return { url: args.url, markdown, truncated };
 				const token = uuidv7();
 				await spills.change(
@@ -225,14 +245,61 @@ export default defineFacet((host, self) => {
 	});
 });
 
-const FETCH_MAX_BYTES = 50 * 1024;
+const FETCH_MAX_BYTES = 10 * 1024 * 1024;
 
-function bound(markdown: string): { markdown: string; truncated: boolean } {
+function bound(markdown: string, maxBytes: number): { markdown: string; truncated: boolean } {
 	const bytes = new TextEncoder().encode(markdown);
-	if (bytes.length <= FETCH_MAX_BYTES) return { markdown, truncated: false };
-	let end = FETCH_MAX_BYTES;
+	if (bytes.length <= maxBytes) return { markdown, truncated: false };
+	let end = maxBytes;
 	while (end > 0 && (bytes[end] & 0xc0) === 0x80) end -= 1;
 	return { markdown: new TextDecoder().decode(bytes.slice(0, end)), truncated: true };
+}
+
+function serveWeb(host: FacetHost<PiRoamPrincipal>): void {
+	thingServer(host, LinkupWebKind, {
+		values: [WebValue],
+		implement: ({ thing, self: object }) => {
+			const values = WebValue.at(object, thing);
+			return {
+				disabled: () => object.derive([values.value], ([now]) => now.disabled),
+				maxLines: () => object.derive([values.value], ([now]) => now.maxLines),
+				maxBytes: () => object.derive([values.value], ([now]) => now.maxBytes),
+				switchTool: async ({ tool, on }, ctx) => {
+					let written: LinkupSwitch[] = [];
+					await values.update((now) => {
+						const off = on
+							? now.disabled.filter((name) => name !== tool)
+							: [...new Set<LinkupSwitch>([...now.disabled, tool])];
+						written = LINKUP_SWITCHES.filter((name) => off.includes(name));
+						return { ...now, disabled: [...written] };
+					}, ctx);
+					return written;
+				},
+				configure: async (change, ctx) => {
+					let written: { maxLines: number; maxBytes: number } = { maxLines: 0, maxBytes: 0 };
+					await values.update((now) => {
+						written = {
+							maxLines: change.maxLines ?? now.maxLines,
+							maxBytes: change.maxBytes ?? now.maxBytes,
+						};
+						return { ...now, ...written };
+					}, ctx);
+					return written;
+				},
+			};
+		},
+		making: async ({ thing, input }, ctx) => {
+			await WebValue.start(
+				thing,
+				{
+					disabled: input.disabled ?? [],
+					maxLines: input.maxLines ?? DEFAULT_MAX_LINES,
+					maxBytes: input.maxBytes ?? DEFAULT_MAX_BYTES,
+				},
+				ctx,
+			);
+		},
+	});
 }
 
 function serveConnection(host: FacetHost<PiRoamPrincipal>): void {

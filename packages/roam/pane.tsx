@@ -10,7 +10,7 @@ import {
 	type ViewRoute,
 } from "@earendil-works/pi-roam/v1/web";
 import { sidePart } from "@earendil-works/pi-roam/v1/web/transcript";
-import { LinkupIcon } from "./icon.tsx";
+import { LinkupLogo } from "./logo.tsx";
 import { messages } from "./messages.ts";
 import { plugin } from "@earendil-works/pi-roam/v1/web";
 import type { Context } from "@earendil-works/pi-roam/v1";
@@ -35,7 +35,7 @@ export const paneRoute: RouteShape<PaneSpot> = {
 export const PaneEntry = sidePart({
 	token: LinkupPane,
 	title: messages.message("paneTitle"),
-	icon: LinkupIcon,
+	icon: LinkupLogo,
 	component: PaneView,
 	route: paneRoute,
 	opens: "open",
