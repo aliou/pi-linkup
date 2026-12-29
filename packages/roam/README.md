@@ -1,4 +1,4 @@
-# Linkup Web
+# Linkup
 
 Linkup web search, cited answers and page fetch for Pi Roam: one agent tools kind whose switches turn the tools on and off per place, transcript cards for what the tools found, and a reader pane for fetched pages.
 

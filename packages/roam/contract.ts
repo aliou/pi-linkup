@@ -46,22 +46,37 @@ export const LinkupWebKind = linkupPlugin.thing("web", {
 	version: 1,
 	make: { atLeast: { people: editor, agents: admin } },
 	override: true,
-	state: { disabled: Disabled, maxLines: MaxLines, maxBytes: MaxBytes },
+	state: {
+		disabled: Disabled,
+		maxLines: MaxLines,
+		maxBytes: MaxBytes,
+		signedIn: bool(),
+		account: union([str(), nul()]),
+		proxy: union([str(), nul()]),
+	},
 	methods: {
 		switchTool: method(obj({ tool: oneOf(...LINKUP_SWITCHES), on: bool() }), Disabled),
 		configure: method(obj(VALUES_FIELDS), obj({ maxLines: MaxLines, maxBytes: MaxBytes })),
+		signIn: method(obj({ attempt: AttemptId }), nul()),
+		signOut: method(obj({}), nul()),
+		setProxy: method(obj({ proxy: union([str(), nul()]) }), union([str(), nul()])),
 	},
 	ticks: {
 		read: {
-			label: messages.message("tickWebRead"),
-			gives: ["disabled", "maxLines", "maxBytes"],
+			label: messages.message("tickRead"),
+			gives: ["disabled", "maxLines", "maxBytes", "signedIn", "account", "proxy"],
 			atLeast: viewer,
 		},
-		use: { label: messages.message("tickWebUse"), for: "agents", gives: ["read"], atLeast: viewer },
+		use: { label: messages.message("tickUse"), for: "agents", gives: ["read"], atLeast: viewer },
 		edit: {
-			label: messages.message("tickWebEdit"),
+			label: messages.message("tickEdit"),
 			gives: ["read", "switchTool", "configure"],
 			atLeast: { people: editor, agents: admin },
+		},
+		manage: {
+			label: messages.message("tickManage"),
+			gives: ["read", "signIn", "signOut", "setProxy"],
+			atLeast: { people: admin, agents: admin },
 		},
 	},
 	input: obj({ disabled: Disabled, ...VALUES_FIELDS }),
@@ -73,37 +88,6 @@ export const LinkupWebKind = linkupPlugin.thing("web", {
 
 export type LinkupWebId = IdOf<typeof LinkupWebKind>;
 
-export const LinkupConnectionKind = linkupPlugin.thing("connection", {
-	version: 1,
-	seed: { name: "Linkup", input: {} },
-	input: obj({}),
-	state: {
-		signedIn: bool(),
-		account: union([str(), nul()]),
-		proxy: union([str(), nul()]),
-	},
-	methods: {
-		signIn: method(obj({ attempt: AttemptId }), nul()),
-		signOut: method(obj({}), nul()),
-		setProxy: method(obj({ proxy: union([str(), nul()]) }), union([str(), nul()])),
-	},
-	ticks: {
-		read: {
-			label: messages.message("tickConnectionRead"),
-			gives: ["signedIn", "account", "proxy"],
-			atLeast: viewer,
-		},
-		use: { label: messages.message("tickConnectionUse"), for: "agents", gives: ["read"], atLeast: viewer },
-		manage: {
-			label: messages.message("tickConnectionManage"),
-			gives: ["read", "signIn", "signOut", "setProxy"],
-			atLeast: { people: admin, agents: admin },
-		},
-	},
-});
-
-export type LinkupConnectionId = IdOf<typeof LinkupConnectionKind>;
-
-export const LINKUP_FLOW = flowOf(LinkupConnectionKind);
+export const LINKUP_FLOW = flowOf(LinkupWebKind);
 
 export const API_KEY = "api_key";

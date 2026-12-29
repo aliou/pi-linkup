@@ -33,12 +33,11 @@ import {
 	DEFAULT_MAX_BYTES,
 	DEFAULT_MAX_LINES,
 	Disabled,
-	MaxBytes,
-	MaxLines,
 	LINKUP_FLOW,
 	LINKUP_SWITCHES,
-	LinkupConnectionKind,
 	LinkupWebKind,
+	MaxBytes,
+	MaxLines,
 	type LinkupSwitch,
 } from "./contract.ts";
 import {
@@ -56,39 +55,10 @@ import { linkupPlugin } from "./plugin.ts";
 const NOT_CONFIGURED = "linkup: no connection is configured: sign in with an API key or set a proxy";
 const NOT_THE_AGENTS = "linkup: only a session's agents call Linkup";
 
-type WebValues = {
-	readonly disabled: LinkupSwitch[];
-	readonly maxLines: number;
-	readonly maxBytes: number;
-};
-
-const WebValue = linkupPlugin.thingValue(LinkupWebKind, "values", {
+const Values = linkupPlugin.thingValue(LinkupWebKind, "values", {
 	version: 1,
 	schema: obj({ disabled: Disabled, maxLines: MaxLines, maxBytes: MaxBytes }),
 	empty: { disabled: [], maxLines: DEFAULT_MAX_LINES, maxBytes: DEFAULT_MAX_BYTES },
-});
-
-const ConnectionStoreState = obj({
-	signedIn: bool(),
-	account: union([str(), nul()]),
-	proxy: union([str(), nul()]),
-});
-
-export const ConnectionStore = linkupPlugin.local("connection-store", {
-	version: 1,
-	params: {},
-	members: {
-		signedIn: bool(),
-		account: union([str(), nul()]),
-		proxy: union([str(), nul()]),
-		search: method(SearchArgs, SearchAnswer),
-		answer: method(AnswerArgs, AnswerAnswer),
-		fetch: method(FetchArgs, FetchAnswer),
-		read: method(obj({ token: str({ min: 1 }) }), ReadAnswer),
-		signIn: method(obj({ thing: ThingId, person: PersonId, attempt: AttemptId }), nul()),
-		signOut: method(obj({ thing: ThingId }), nul()),
-		setProxy: method(obj({ thing: ThingId, proxy: union([str(), nul()]) }), union([str(), nul()])),
-	},
 });
 
 type KeptValue = Static<typeof KeptSchema>;
@@ -115,10 +85,26 @@ const Spills = linkupPlugin.document("page-spills", {
 	keyed: true,
 });
 
+export const ConnectionStore = linkupPlugin.local("connection-store", {
+	version: 1,
+	params: {},
+	members: {
+		signedIn: bool(),
+		account: union([str(), nul()]),
+		proxy: union([str(), nul()]),
+		search: method(SearchArgs, SearchAnswer),
+		answer: method(AnswerArgs, AnswerAnswer),
+		fetch: method(FetchArgs, FetchAnswer),
+		read: method(obj({ token: str({ min: 1 }) }), ReadAnswer),
+		signIn: method(obj({ thing: ThingId, person: PersonId, attempt: AttemptId }), nul()),
+		signOut: method(obj({ thing: ThingId }), nul()),
+		setProxy: method(obj({ thing: ThingId, proxy: union([str(), nul()]) }), union([str(), nul()])),
+	},
+});
+
 export default defineFacet((host, self) => {
 	serveWeb(host);
 	self.contribute(CredentialFlows, [linkupFlow()]);
-	serveConnection(host);
 	host.serve(
 		Linkup,
 		(_params, principal, _admission, self) => {
@@ -150,7 +136,7 @@ export default defineFacet((host, self) => {
 		const kept = self.document(Kept as never) as SingletonHandle<KeptValue>;
 		const spills = self.document(Spills as never) as KeyedHandle<{ markdown: string }, string>;
 		const secrets = self.get(Secrets, {});
-		const one = self.get(OneThing, { kind: LinkupConnectionKind.name });
+		const one = self.get(OneThing, { kind: LinkupWebKind.name });
 
 		const connect = async (ctx: Ctx<PiRoamPrincipal>): Promise<LinkupClient> => {
 			const now = kept.value;
@@ -191,7 +177,7 @@ export default defineFacet((host, self) => {
 			fetch: async (args, ctx) => {
 				const client = await connect(ctx);
 				const page = await client.fetch({ url: args.url });
-				const { markdown, truncated } = bound(page.markdown, FETCH_MAX_BYTES);
+				const { markdown, truncated } = bound(page.markdown, 10 * 1024 * 1024);
 				if (!truncated) return { url: args.url, markdown, truncated };
 				const token = uuidv7();
 				await spills.change(
@@ -245,8 +231,6 @@ export default defineFacet((host, self) => {
 	});
 });
 
-const FETCH_MAX_BYTES = 10 * 1024 * 1024;
-
 function bound(markdown: string, maxBytes: number): { markdown: string; truncated: boolean } {
 	const bytes = new TextEncoder().encode(markdown);
 	if (bytes.length <= maxBytes) return { markdown, truncated: false };
@@ -257,13 +241,17 @@ function bound(markdown: string, maxBytes: number): { markdown: string; truncate
 
 function serveWeb(host: FacetHost<PiRoamPrincipal>): void {
 	thingServer(host, LinkupWebKind, {
-		values: [WebValue],
-		implement: ({ thing, self: object }) => {
-			const values = WebValue.at(object, thing);
+		values: [Values],
+		implement: ({ thing, caller, self: object }) => {
+			const values = Values.at(object, thing);
+			const store = object.get(ConnectionStore, {});
 			return {
 				disabled: () => object.derive([values.value], ([now]) => now.disabled),
 				maxLines: () => object.derive([values.value], ([now]) => now.maxLines),
 				maxBytes: () => object.derive([values.value], ([now]) => now.maxBytes),
+				signedIn: () => object.derive([store.signedIn], ([signedIn]) => signedIn),
+				account: () => object.derive([store.account], ([account]) => account),
+				proxy: () => object.derive([store.proxy], ([proxy]) => proxy),
 				switchTool: async ({ tool, on }, ctx) => {
 					let written: LinkupSwitch[] = [];
 					await values.update((now) => {
@@ -271,7 +259,7 @@ function serveWeb(host: FacetHost<PiRoamPrincipal>): void {
 							? now.disabled.filter((name) => name !== tool)
 							: [...new Set<LinkupSwitch>([...now.disabled, tool])];
 						written = LINKUP_SWITCHES.filter((name) => off.includes(name));
-						return { ...now, disabled: [...written] };
+						return { ...now, disabled: written };
 					}, ctx);
 					return written;
 				},
@@ -286,10 +274,16 @@ function serveWeb(host: FacetHost<PiRoamPrincipal>): void {
 					}, ctx);
 					return written;
 				},
+				signIn: async ({ attempt }, ctx) => {
+					if (caller.kind !== "person") throw forbidden("linkup: sign in from Linkup's settings");
+					return store.signIn({ thing, person: caller.person, attempt }, ctx);
+				},
+				signOut: async (_args, ctx) => store.signOut({ thing }, ctx),
+				setProxy: async ({ proxy }, ctx) => store.setProxy({ thing, proxy }, ctx),
 			};
 		},
 		making: async ({ thing, input }, ctx) => {
-			await WebValue.start(
+			await Values.start(
 				thing,
 				{
 					disabled: input.disabled ?? [],
@@ -298,25 +292,6 @@ function serveWeb(host: FacetHost<PiRoamPrincipal>): void {
 				},
 				ctx,
 			);
-		},
-	});
-}
-
-function serveConnection(host: FacetHost<PiRoamPrincipal>): void {
-	thingServer(host, LinkupConnectionKind, {
-		implement: ({ thing, caller, self: object }) => {
-			const store = object.get(ConnectionStore, {});
-			return {
-				signedIn: () => object.derive([store.signedIn], ([signedIn]) => signedIn),
-				account: () => object.derive([store.account], ([account]) => account),
-				proxy: () => object.derive([store.proxy], ([proxy]) => proxy),
-				signIn: async ({ attempt }, ctx) => {
-					if (caller.kind !== "person") throw forbidden("linkup: sign in from the connection's settings");
-					return store.signIn({ thing, person: caller.person, attempt }, ctx);
-				},
-				signOut: async (_args, ctx) => store.signOut({ thing }, ctx),
-				setProxy: async ({ proxy }, ctx) => store.setProxy({ thing, proxy }, ctx),
-			};
 		},
 	});
 }
