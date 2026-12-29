@@ -18,7 +18,7 @@ import { Linkup } from "./own.ts";
 
 export type PaneSpot = { readonly token: string } | undefined;
 
-const linkupWeb = plugin("aliou.linkup");
+const linkupWeb = plugin("linkup");
 
 export const LinkupPane = linkupWeb.sidePart<PaneSpot>("page");
 

@@ -255,6 +255,7 @@ type Managed = NonNullable<ThingSettingsProps<typeof LinkupWebKind, typeof READ>
 function Account({ manage, signedIn }: { readonly manage: Managed | undefined; readonly signedIn: boolean }) {
 	const { t } = useMessages(messages);
 	const action = useAction(undefined);
+	const savedProxy = useWatch(manage?.proxy);
 	const [proxy, setProxy] = useState("");
 	const [advanced, setAdvanced] = useState(false);
 	if (manage === undefined) return null;
@@ -298,7 +299,7 @@ function Account({ manage, signedIn }: { readonly manage: Managed | undefined; r
 							label={t("proxyUrl")}
 							onChange={setProxy}
 							placeholder="https://ai.example.ts.net/v1/connectors/linkup/v1"
-							value={proxy}
+							value={proxy === "" ? (savedProxy ?? "") : proxy}
 						/>
 						<RowNote>{t("proxyHint")}</RowNote>
 						<Button
